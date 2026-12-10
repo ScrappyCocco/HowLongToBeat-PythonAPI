@@ -294,6 +294,8 @@ class HTMLRequests:
 
         soup = BeautifulSoup(page_source, HTMLRequests.HTML_PARSER)
         title_tag = soup.title
+        if title_tag is None or title_tag.string is None:
+            return None
         title_text = title_tag.string
 
         # The position of start and end of this method may change if the website change
@@ -341,7 +343,9 @@ class HTMLRequests:
 
         # Request and extract title
         contents = HTMLRequests._get_session().get(HTMLRequests.GAME_URL, params=params, headers=headers, timeout=60)
-        return HTMLRequests.__cut_game_title(contents.text)
+        if contents is not None and contents.status_code == 200:
+            return HTMLRequests.__cut_game_title(contents.text)
+        return None
 
     @staticmethod
     async def async_get_game_title(game_id: int):
