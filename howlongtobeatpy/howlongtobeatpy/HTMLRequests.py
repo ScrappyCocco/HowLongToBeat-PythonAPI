@@ -114,7 +114,7 @@ class HTMLRequests:
 
     @staticmethod
     def _get_cached_search_info():
-        if HTMLRequests.CACHED_SEARCH_INFO is None:
+        if HTMLRequests.CACHED_SEARCH_INFO is None or HTMLRequests.SEARCH_INFO_TTL_SECONDS <= 0:
             return None
         if time.time() - HTMLRequests.CACHED_SEARCH_INFO_TIME > HTMLRequests.SEARCH_INFO_TTL_SECONDS:
             return None
