@@ -130,7 +130,7 @@ class HTMLRequests:
         HTMLRequests.CACHED_SEARCH_INFO = None
 
     @staticmethod
-    def get_search_request_headers(auth_struct, user_agent):
+    def _get_search_request_headers(auth_struct, user_agent):
         """
         Generate the headers for the search request
         @return: The headers object for the request
@@ -151,7 +151,7 @@ class HTMLRequests:
         return headers
 
     @staticmethod
-    def get_search_request_data(game_name: str, search_modifiers: SearchModifiers, page: int, auth_struct):
+    def _get_search_request_data(game_name: str, search_modifiers: SearchModifiers, page: int, auth_struct):
         """
         Generate the data payload for the search request
         @param game_name: The name of the game to search
@@ -227,10 +227,10 @@ class HTMLRequests:
             HTMLRequests.CUSTOM_LOGGER.debug("send_web_request get token trying bad request")
             auth_struct = HTMLRequests.send_website_get_auth_token(None, request_user_agent)
         # Make the request
-        headers = HTMLRequests.get_search_request_headers(auth_struct, request_user_agent)
+        headers = HTMLRequests._get_search_request_headers(auth_struct, request_user_agent)
         if search_info_data is not None and search_info_data.search_url is not None:
             HTMLRequests.SEARCH_URL = HTMLRequests.BASE_URL + search_info_data.search_url
-        payload = HTMLRequests.get_search_request_data(game_name, search_modifiers, page, auth_struct)
+        payload = HTMLRequests._get_search_request_data(game_name, search_modifiers, page, auth_struct)
         resp = HTMLRequests._get_session().post(HTMLRequests.SEARCH_URL, headers=headers, data=payload, timeout=60)
         if resp.status_code == 200:
             return resp.text
@@ -267,10 +267,10 @@ class HTMLRequests:
                     None, request_user_agent, session
                 )
             # Make the request
-            headers = HTMLRequests.get_search_request_headers(auth_struct, request_user_agent)
+            headers = HTMLRequests._get_search_request_headers(auth_struct, request_user_agent)
             if search_info_data is not None and search_info_data.search_url is not None:
                 HTMLRequests.SEARCH_URL = HTMLRequests.BASE_URL + search_info_data.search_url
-            payload = HTMLRequests.get_search_request_data(game_name, search_modifiers, page, auth_struct)
+            payload = HTMLRequests._get_search_request_data(game_name, search_modifiers, page, auth_struct)
             async with session.post(HTMLRequests.SEARCH_URL, headers=headers, data=payload, timeout=timeout) as resp_with_key:
                 if resp_with_key is not None and resp_with_key.status == 200:
                     return await resp_with_key.text()
@@ -280,7 +280,7 @@ class HTMLRequests:
                     return None
 
     @staticmethod
-    def __cut_game_title(page_source: str):
+    def _cut_game_title(page_source: str):
         """
         Function that extract the game title from the html title of the howlongtobeat page
         @param game_title: The HowLongToBeat page title of the game
@@ -303,7 +303,7 @@ class HTMLRequests:
         return cut_title
 
     @staticmethod
-    def get_title_request_parameters(game_id: int):
+    def _get_title_request_parameters(game_id: int):
         """
         Generate the parameters for the search request
         @param game_id: The game id to search in HLTB
@@ -315,7 +315,7 @@ class HTMLRequests:
         return params
 
     @staticmethod
-    def get_title_request_headers(user_agent):
+    def _get_title_request_headers(user_agent):
         """
         Generate the headers for the search request
         @return: The headers object for the request
@@ -338,13 +338,13 @@ class HTMLRequests:
         # This is a request to get the game title (stable user agent, see USER_AGENT)
         request_user_agent = HTMLRequests.USER_AGENT
 
-        params = HTMLRequests.get_title_request_parameters(game_id)
-        headers = HTMLRequests.get_title_request_headers(request_user_agent)
+        params = HTMLRequests._get_title_request_parameters(game_id)
+        headers = HTMLRequests._get_title_request_headers(request_user_agent)
 
         # Request and extract title
         contents = HTMLRequests._get_session().get(HTMLRequests.GAME_URL, params=params, headers=headers, timeout=60)
         if contents is not None and contents.status_code == 200:
-            return HTMLRequests.__cut_game_title(contents.text)
+            return HTMLRequests._cut_game_title(contents.text)
         return None
 
     @staticmethod
@@ -358,8 +358,8 @@ class HTMLRequests:
         # This is a request to get the game title (stable user agent, see USER_AGENT)
         request_user_agent = HTMLRequests.USER_AGENT
 
-        params = HTMLRequests.get_title_request_parameters(game_id)
-        headers = HTMLRequests.get_title_request_headers(request_user_agent)
+        params = HTMLRequests._get_title_request_parameters(game_id)
+        headers = HTMLRequests._get_title_request_headers(request_user_agent)
 
         # Request and extract title
         timeout = aiohttp.ClientTimeout(total=60)
@@ -367,7 +367,7 @@ class HTMLRequests:
             async with session.get(HTMLRequests.GAME_URL, params=params, headers=headers, timeout=timeout) as resp:
                 if resp is not None and resp.status == 200:
                     text = await resp.text()
-                    return HTMLRequests.__cut_game_title(text)
+                    return HTMLRequests._cut_game_title(text)
                 return None
 
     @staticmethod
@@ -379,7 +379,7 @@ class HTMLRequests:
         cached = HTMLRequests._get_cached_search_info()
         if cached is not None:
             return cached
-        headers = HTMLRequests.get_title_request_headers(user_agent)
+        headers = HTMLRequests._get_title_request_headers(user_agent)
         session = HTMLRequests._get_session()
         resp = session.get(HTMLRequests.BASE_URL, headers=headers, timeout=60)
         if resp.status_code == 200 and resp.text is not None:
@@ -410,7 +410,7 @@ class HTMLRequests:
         cached = HTMLRequests._get_cached_search_info()
         if cached is not None:
             return cached
-        headers = HTMLRequests.get_title_request_headers(user_agent)
+        headers = HTMLRequests._get_title_request_headers(user_agent)
         timeout = aiohttp.ClientTimeout(total=60)
         async with session.get(HTMLRequests.BASE_URL, headers=headers, timeout=timeout) as resp:
             if resp.status != 200:
@@ -437,7 +437,7 @@ class HTMLRequests:
         return None
 
     @staticmethod
-    def get_auth_token_request_params():
+    def _get_auth_token_request_params():
         """
         Generate the params for the auth token request
         @return: The params object for the request
@@ -455,8 +455,8 @@ class HTMLRequests:
         @return: The auth token to use
         """
         # Make the post request and return the result if is valid
-        headers = HTMLRequests.get_title_request_headers(user_agent)
-        params = HTMLRequests.get_auth_token_request_params()
+        headers = HTMLRequests._get_title_request_headers(user_agent)
+        params = HTMLRequests._get_auth_token_request_params()
         auth_struct = SearchAuthToken()
         auth_token_url = HTMLRequests.BASE_URL
         if parsed_search_url is not None:
@@ -477,8 +477,8 @@ class HTMLRequests:
         @return: The auth token to use
         """
         # Make the post request and return the result if is valid
-        headers = HTMLRequests.get_title_request_headers(user_agent)
-        params = HTMLRequests.get_auth_token_request_params()
+        headers = HTMLRequests._get_title_request_headers(user_agent)
+        params = HTMLRequests._get_auth_token_request_params()
         auth_struct = SearchAuthToken()
         auth_token_url = HTMLRequests.BASE_URL
         if parsed_search_url is not None:
