@@ -73,7 +73,26 @@ class SearchAuthToken:
         Extract the auth token from the request
         @return: The auth token in the response json if present, also assigned to self.auth_token
         """
-        data = response_content.json()
+        # Fastly bot protection (#62): datacenter IPs can receive an HTTP 200
+        # HTML "Client Challenge" page instead of JSON. Calling .json() on it
+        # raises JSONDecodeError. Treat non-JSON/challenge bodies as "no token"
+        # so callers fail cleanly instead of crashing.
+        content_type = (response_content.headers.get("Content-Type") or "").lower()
+        text = getattr(response_content, "text", "") or ""
+        if "text/html" in content_type or "<title>Client Challenge</title>" in text[:4096]:
+            HTMLRequests.CUSTOM_LOGGER.debug(
+                "extract_auth_token_from_response: got HTML (possible Fastly Client Challenge), not JSON"
+            )
+            return self
+        try:
+            data = response_content.json()
+        except ValueError:
+            HTMLRequests.CUSTOM_LOGGER.debug(
+                "extract_auth_token_from_response: response body is not valid JSON"
+            )
+            return self
+        if not isinstance(data, dict):
+            return self
         return self.extract_auth_token_from_json(data)
     
     def extract_auth_token_from_json(self, json_content):
@@ -423,6 +442,15 @@ class HTMLRequests:
             auth_token_url = HTMLRequests.BASE_URL + auth_struct.search_url + auth_struct.search_url_endpoint
         resp = requests.get(auth_token_url, params=params, headers=headers, timeout=60)
         if resp.status_code == 200 and resp.text is not None:
+            # Only parse JSON when the server actually sent JSON (#62):
+            # a 200 HTML Fastly challenge page must not reach .json().
+            content_type = (resp.headers.get("Content-Type") or "").lower()
+            if "application/json" not in content_type:
+                HTMLRequests.CUSTOM_LOGGER.debug(
+                    "send_website_get_auth_token: non-JSON response (content-type=%s), possible Client Challenge",
+                    content_type or "missing",
+                )
+                return None
             return auth_struct.extract_auth_token_from_response(resp)
         else:
             HTMLRequests.CUSTOM_LOGGER.debug("send_website_get_auth_token bad request %s", str(resp.status_code))
@@ -447,7 +475,23 @@ class HTMLRequests:
         async with aiohttp.ClientSession() as session:
             async with session.get(auth_token_url, params=params, headers=headers, timeout=timeout) as resp:
                 if resp is not None and resp.status == 200:
-                    json_data = await resp.json()
+                    # aiohttp .json() raises ContentTypeError on HTML (#62).
+                    content_type = (resp.content_type or "").lower()
+                    if "application/json" not in content_type:
+                        HTMLRequests.CUSTOM_LOGGER.debug(
+                            "async_send_website_get_auth_token: non-JSON response (content-type=%s), possible Client Challenge",
+                            content_type or "missing",
+                        )
+                        return None
+                    try:
+                        json_data = await resp.json()
+                    except (ValueError, aiohttp.ContentTypeError):
+                        HTMLRequests.CUSTOM_LOGGER.debug(
+                            "async_send_website_get_auth_token: body is not valid JSON"
+                        )
+                        return None
+                    if not isinstance(json_data, dict):
+                        return None
                     return auth_struct.extract_auth_token_from_json(json_data)
                 else:
                     HTMLRequests.CUSTOM_LOGGER.debug("async_send_website_get_auth_token bad request %s", str(resp.status))
