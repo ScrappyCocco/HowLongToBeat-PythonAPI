@@ -61,12 +61,12 @@ class JSONResultParser:
         current_entry.game_name = input_game_element.get("game_name")
         current_entry.game_alias = input_game_element.get("game_alias")
         current_entry.game_type = input_game_element.get("game_type")
-        if "game_image" in input_game_element:
+        if "game_image" in input_game_element and input_game_element.get("game_image") is not None:
             current_entry.game_image_url = self.IMAGE_URL_PREFIX + input_game_element.get("game_image")
         current_entry.game_web_link = self.GAME_URL_PREFIX + str(current_entry.game_id)
         current_entry.review_score = input_game_element.get("review_score")
         current_entry.profile_dev = input_game_element.get("profile_dev")
-        if "profile_platform" in input_game_element:
+        if "profile_platform" in input_game_element and input_game_element.get("profile_platform") is not None:
             current_entry.profile_platforms = input_game_element.get("profile_platform").split(", ")
         current_entry.release_world = input_game_element.get("release_world")
         # Add full JSON content to the entry

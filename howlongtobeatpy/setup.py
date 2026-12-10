@@ -1,10 +1,20 @@
+import os
+import re
 from setuptools import setup, find_packages
 
-with open("README.md", "r", encoding="utf-8") as fh:
+here = os.path.abspath(os.path.dirname(__file__))
+
+with open(os.path.join(here, "README.md"), "r", encoding="utf-8") as fh:
     long_description = fh.read()
 
+with open(os.path.join(here, "howlongtobeatpy", "_version.py"), "r", encoding="utf-8") as fh:
+    version_match = re.search(r'^__version__\s*=\s*["\']([^"\']+)["\']', fh.read(), re.MULTILINE)
+    if not version_match:
+        raise RuntimeError("Unable to find __version__ string in _version.py")
+    version = version_match.group(1)
+
 setup(name='howlongtobeatpy',
-      version='1.0.24',
+      version=version,
       packages=find_packages(exclude=['tests']),
       description='A Python API for How Long to Beat',
       long_description=long_description,
@@ -16,8 +26,6 @@ setup(name='howlongtobeatpy',
       install_requires=[
           'aiohttp~=3.14',
           'requests~=2.32',
-          'aiounittest~=1.5',
-          'fake_useragent~=2.2',
           'beautifulsoup4~=4.13'
       ],
       zip_safe=False)

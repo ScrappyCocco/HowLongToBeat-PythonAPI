@@ -1,6 +1,6 @@
 from unittest import TestCase
 from howlongtobeatpy import HowLongToBeat
-from .test_normal_request import TestNormalRequest
+from .conftest import getSimpleNumber
 
 
 class TestNormalRequestById(TestCase):
@@ -9,7 +9,7 @@ class TestNormalRequestById(TestCase):
         result = HowLongToBeat().search_from_id(42818)
         self.assertNotEqual(None, result, "Search Result is None")
         self.assertEqual("Celeste", result.game_name)
-        self.assertAlmostEqual(12, TestNormalRequest.getSimpleNumber(result.main_story), delta=5)
+        self.assertAlmostEqual(12, getSimpleNumber(result.main_story), delta=5)
 
     def test_game_name_with_colon(self):
         result = HowLongToBeat().search_from_id(4256)
@@ -23,13 +23,13 @@ class TestNormalRequestById(TestCase):
         if result.profile_dev is not None:
             self.assertEqual("Crytek Budapest", result.profile_dev)
         self.assertEqual("2008", str(result.release_world))
-        self.assertAlmostEqual(7, TestNormalRequest.getSimpleNumber(result.completionist), delta=3)
+        self.assertAlmostEqual(7, getSimpleNumber(result.completionist), delta=3)
 
     def test_game_name_with_numbers(self):
         result = HowLongToBeat().search_from_id(10270)
         self.assertNotEqual(None, result, "Search Result is None")
         self.assertEqual("The Witcher 3: Wild Hunt", result.game_name)
-        self.assertAlmostEqual(50, TestNormalRequest.getSimpleNumber(result.main_story), delta=5)
+        self.assertAlmostEqual(50, getSimpleNumber(result.main_story), delta=5)
 
     def test_game_with_auto_filter(self):
         result = HowLongToBeat(input_auto_filter_times = True).search_from_id(10270)
@@ -42,9 +42,9 @@ class TestNormalRequestById(TestCase):
         result = HowLongToBeat().search_from_id(936)
         self.assertNotEqual(None, result, "Search Result is None")
         self.assertEqual("Battlefield 2142", result.game_name)
-        self.assertAlmostEqual(14, TestNormalRequest.getSimpleNumber(result.main_story), delta=5)
-        self.assertAlmostEqual(17, TestNormalRequest.getSimpleNumber(result.main_extra), delta=5)
-        self.assertAlmostEqual(30, TestNormalRequest.getSimpleNumber(result.completionist), delta=5)
+        self.assertAlmostEqual(14, getSimpleNumber(result.main_story), delta=5)
+        self.assertAlmostEqual(17, getSimpleNumber(result.main_extra), delta=5)
+        self.assertAlmostEqual(30, getSimpleNumber(result.completionist), delta=5)
 
     def test_game_links(self):
         result = HowLongToBeat().search_from_id(936)

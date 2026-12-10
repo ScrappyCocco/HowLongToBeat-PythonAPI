@@ -2,24 +2,10 @@ from unittest import TestCase
 from howlongtobeatpy import HowLongToBeat
 from howlongtobeatpy.HTMLRequests import SearchModifiers
 
+from .conftest import getMaxSimilarityElement, getSimpleNumber
+
 
 class TestNormalRequest(TestCase):
-
-    @staticmethod
-    def getMaxSimilarityElement(list_of_results):
-        if list_of_results is not None and len(list_of_results) > 0:
-            return max(list_of_results, key=lambda element: element.similarity)
-        return None
-
-    @staticmethod
-    def getSimpleNumber(time_string):
-        if time_string is None:
-            return 0
-        if isinstance(time_string, float):
-            return time_string
-        if isinstance(time_string, int):
-            return time_string
-        return int(time_string)
 
     def test_simple_similarity_value(self):
         results_all = HowLongToBeat(0.0).search("Grip")
@@ -31,46 +17,46 @@ class TestNormalRequest(TestCase):
     def test_simple_game_name(self):
         results = HowLongToBeat().search("Celeste")
         self.assertNotEqual(None, results, "Search Results are None")
-        best_result = self.getMaxSimilarityElement(results)
+        best_result = getMaxSimilarityElement(results)
         self.assertEqual("Celeste", best_result.game_name)
-        self.assertAlmostEqual(12, self.getSimpleNumber(best_result.main_extra), delta=5)
+        self.assertAlmostEqual(12, getSimpleNumber(best_result.main_extra), delta=5)
 
     def test_game_name_with_colon(self):
         results = HowLongToBeat().search("Half-Life: Opposing Force")
         self.assertNotEqual(None, results, "Search Results are None")
-        best_result = self.getMaxSimilarityElement(results)
+        best_result = getMaxSimilarityElement(results)
         self.assertEqual("Half-Life: Opposing Force", best_result.game_name)
 
     def test_game_name_and_dev(self):
         results = HowLongToBeat().search("Crysis Warhead")
         self.assertNotEqual(None, results, "Search Results are None")
-        best_result = self.getMaxSimilarityElement(results)
+        best_result = getMaxSimilarityElement(results)
         self.assertEqual("Crysis Warhead", best_result.game_name)
         if best_result.profile_dev is not None:
             self.assertEqual("Crytek Budapest", best_result.profile_dev)
         self.assertEqual("2008", str(best_result.release_world))
-        self.assertAlmostEqual(7, self.getSimpleNumber(best_result.completionist), delta=3)
+        self.assertAlmostEqual(7, getSimpleNumber(best_result.completionist), delta=3)
 
     def test_game_name_with_numbers(self):
         results = HowLongToBeat().search("The Witcher 3")
         self.assertNotEqual(None, results, "Search Results are None")
-        best_result = self.getMaxSimilarityElement(results)
+        best_result = getMaxSimilarityElement(results)
         self.assertEqual("The Witcher 3: Wild Hunt", best_result.game_name)
-        self.assertAlmostEqual(50, self.getSimpleNumber(best_result.main_story), delta=5)
+        self.assertAlmostEqual(50, getSimpleNumber(best_result.main_story), delta=5)
 
     def test_game_with_auto_filter(self):
         results = HowLongToBeat(input_auto_filter_times = True).search("The Witcher 3")
         self.assertNotEqual(None, results, "Search Results are None")
-        best_result = self.getMaxSimilarityElement(results)
+        best_result = getMaxSimilarityElement(results)
         self.assertEqual("The Witcher 3: Wild Hunt", best_result.game_name)
-        self.assertAlmostEqual(50, self.getSimpleNumber(best_result.main_story), delta=5)
+        self.assertAlmostEqual(50, getSimpleNumber(best_result.main_story), delta=5)
         self.assertEqual(None, best_result.coop_time)
         self.assertEqual(None, best_result.mp_time)
 
     def test_multiplayer_game_with_auto_filter(self):
         results = HowLongToBeat(input_auto_filter_times = True).search("Overwatch")
         self.assertNotEqual(None, results, "Search Results are None")
-        best_result = self.getMaxSimilarityElement(results)
+        best_result = getMaxSimilarityElement(results)
         self.assertEqual("Overwatch", best_result.game_name)
         self.assertEqual(None, best_result.main_story)
         self.assertEqual(None, best_result.main_extra)
@@ -79,7 +65,7 @@ class TestNormalRequest(TestCase):
     def test_multiplayer_game_with_no_auto_filter(self):
         results = HowLongToBeat(input_auto_filter_times = False).search("Overwatch")
         self.assertNotEqual(None, results, "Search Results are None")
-        best_result = self.getMaxSimilarityElement(results)
+        best_result = getMaxSimilarityElement(results)
         self.assertEqual("Overwatch", best_result.game_name)
         self.assertNotEqual(None, best_result.main_story)
         self.assertNotEqual(None, best_result.main_extra)
@@ -88,16 +74,16 @@ class TestNormalRequest(TestCase):
     def test_game_with_values(self):
         results = HowLongToBeat().search("Battlefield 2142")
         self.assertNotEqual(None, results, "Search Results are None")
-        best_result = TestNormalRequest.getMaxSimilarityElement(results)
+        best_result = getMaxSimilarityElement(results)
         self.assertEqual("Battlefield 2142", best_result.game_name)
-        self.assertAlmostEqual(14, TestNormalRequest.getSimpleNumber(best_result.main_story), delta=5)
-        self.assertAlmostEqual(17, TestNormalRequest.getSimpleNumber(best_result.main_extra), delta=5)
-        self.assertAlmostEqual(30, TestNormalRequest.getSimpleNumber(best_result.completionist), delta=5)
+        self.assertAlmostEqual(14, getSimpleNumber(best_result.main_story), delta=5)
+        self.assertAlmostEqual(17, getSimpleNumber(best_result.main_extra), delta=5)
+        self.assertAlmostEqual(30, getSimpleNumber(best_result.completionist), delta=5)
 
     def test_game_links(self):
         results = HowLongToBeat().search("Battlefield 2142")
         self.assertNotEqual(None, results, "Search Results are None")
-        best_result = TestNormalRequest.getMaxSimilarityElement(results)
+        best_result = getMaxSimilarityElement(results)
         self.assertNotEqual(None, best_result, "Search Result is None")
         self.assertEqual("Battlefield 2142", best_result.game_name)
         self.assertEqual("https://howlongtobeat.com/game/936", best_result.game_web_link)
@@ -115,13 +101,13 @@ class TestNormalRequest(TestCase):
     def test_game_include_dlc_search(self):
         results = HowLongToBeat().search("Hearts of Stone")
         self.assertNotEqual(None, results, "Search Results are None")
-        best_result = TestNormalRequest.getMaxSimilarityElement(results)
+        best_result = getMaxSimilarityElement(results)
         self.assertEqual("The Witcher 3: Wild Hunt - Hearts of Stone", best_result.game_name)
 
     def test_game_isolate_dlc_search(self):
         results = HowLongToBeat().search("Hearts of Stone", SearchModifiers.ISOLATE_DLC)
         self.assertNotEqual(None, results, "Search Results are None")
-        best_result = TestNormalRequest.getMaxSimilarityElement(results)
+        best_result = getMaxSimilarityElement(results)
         self.assertEqual("The Witcher 3: Wild Hunt - Hearts of Stone", best_result.game_name)
 
     def test_game_really_isolate_dlc_search(self):

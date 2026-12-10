@@ -1,7 +1,5 @@
 # ---------------------------------------------------------------------
 # IMPORTS
-import asyncio
-import platform
 
 from .HTMLRequests import HTMLRequests, SearchModifiers
 from .JSONResultParser import JSONResultParser
@@ -20,17 +18,18 @@ class HowLongToBeat:
     # Constructor with optional parameters
     # ------------------------------------------
 
-    def __init__(self, input_minimum_similarity: float = 0.4, input_auto_filter_times: bool = False):
+    def __init__(self, input_minimum_similarity: float = 0.4, input_auto_filter_times: bool = False,
+                 input_search_info_ttl: int = 3600):
         """
         @param input_minimum_similarity: Minimum similarity to use to filter the results with the found name,
-        @param input_auto_filter_times: If the json parser should automatically filter times based on the game types (online/sp)
         0 will return all the results; 1 means perfectly equal and should not be used; default is 0.4;
+        @param input_auto_filter_times: If the json parser should automatically filter times based on the game types (online/sp)
+        @param input_search_info_ttl: TTL in seconds for the cached search endpoint info (default 3600; 0 disables caching)
         """
         self.minimum_similarity = input_minimum_similarity
         self.auto_filter_times = input_auto_filter_times
-
-        if platform.system() == 'Windows':
-            asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+        if input_search_info_ttl is not None:
+            HTMLRequests.SEARCH_INFO_TTL_SECONDS = input_search_info_ttl
 
     # ------------------------------------------
     # (Standard) Search functions using game name
