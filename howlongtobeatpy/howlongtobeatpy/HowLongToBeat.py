@@ -1,7 +1,5 @@
 # ---------------------------------------------------------------------
 # IMPORTS
-import asyncio
-import platform
 
 from .HTMLRequests import HTMLRequests, SearchModifiers
 from .JSONResultParser import JSONResultParser
@@ -28,9 +26,6 @@ class HowLongToBeat:
         """
         self.minimum_similarity = input_minimum_similarity
         self.auto_filter_times = input_auto_filter_times
-
-        if platform.system() == 'Windows':
-            asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
     # ------------------------------------------
     # (Standard) Search functions using game name

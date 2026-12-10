@@ -16,7 +16,6 @@ setup(name='howlongtobeatpy',
       install_requires=[
           'aiohttp~=3.14',
           'requests~=2.32',
-          'aiounittest~=1.5',
           'fake_useragent~=2.2',
           'beautifulsoup4~=4.13'
       ],
