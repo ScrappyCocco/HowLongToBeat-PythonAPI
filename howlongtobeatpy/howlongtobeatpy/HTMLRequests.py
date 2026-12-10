@@ -10,6 +10,7 @@ from urllib.parse import urljoin
 import aiohttp
 import requests
 from bs4 import BeautifulSoup
+from ._version import __version__
 from .CustomLogger import console_logger, LogLevel
 
 # ---------------------------------------------------------------------
@@ -95,9 +96,9 @@ class HTMLRequests:
     # Static search url to use in case it can't be extracted from JS code
     SEARCH_URL = BASE_URL + "api/s/"
     HTML_PARSER = 'html.parser'
-    CUSTOM_LOGGER = console_logger(name="howlongtobeatpy", level=LogLevel.DEBUG)
+    CUSTOM_LOGGER = console_logger(name=f"howlongtobeatpy/{__version__}", level=LogLevel.DEBUG)
     # use a stable user agent instead of a random one - admit it's us
-    USER_AGENT = "howlongtobeatpy (+https://github.com/ScrappyCocco/HowLongToBeat-PythonAPI)"
+    USER_AGENT = f"howlongtobeatpy/{__version__} (+https://github.com/ScrappyCocco/HowLongToBeat-PythonAPI)"
     # the search endpoint is cached, so a search does not re-download the home page + every JS chunk
     SEARCH_INFO_TTL_SECONDS = 3600
     CACHED_SEARCH_INFO = None
