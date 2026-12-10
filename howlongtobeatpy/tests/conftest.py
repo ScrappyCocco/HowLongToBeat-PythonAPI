@@ -11,3 +11,19 @@ def delay_between_tests():
     """
     yield
     time.sleep(random.uniform(3, 6))
+
+
+def getMaxSimilarityElement(list_of_results):
+    if list_of_results is not None and len(list_of_results) > 0:
+        return max(list_of_results, key=lambda element: element.similarity)
+    return None
+
+
+def getSimpleNumber(time_string):
+    if time_string is None:
+        return 0
+    if isinstance(time_string, float):
+        return time_string
+    if isinstance(time_string, int):
+        return time_string
+    return int(time_string)

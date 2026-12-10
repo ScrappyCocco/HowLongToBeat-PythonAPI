@@ -1,7 +1,7 @@
 from unittest import TestCase
 from aiounittest import async_test
 from howlongtobeatpy import HowLongToBeat
-from .test_normal_request import TestNormalRequest
+from .conftest import getSimpleNumber
 
 
 class TestAsyncRequestById(TestCase):
@@ -11,7 +11,7 @@ class TestAsyncRequestById(TestCase):
         result = await HowLongToBeat().async_search_from_id(42818)
         self.assertNotEqual(None, result, "Search Result is None")
         self.assertEqual("Celeste", result.game_name)
-        self.assertAlmostEqual(12, TestNormalRequest.getSimpleNumber(result.main_story), delta=5)
+        self.assertAlmostEqual(12, getSimpleNumber(result.main_story), delta=5)
 
     @async_test
     async def test_game_name_with_colon(self):
@@ -27,14 +27,14 @@ class TestAsyncRequestById(TestCase):
         if result.profile_dev is not None:
             self.assertEqual("Crytek Budapest", result.profile_dev)
         self.assertEqual("2008", str(result.release_world))
-        self.assertAlmostEqual(7, TestNormalRequest.getSimpleNumber(result.completionist), delta=3)
+        self.assertAlmostEqual(7, getSimpleNumber(result.completionist), delta=3)
 
     @async_test
     async def test_game_name_with_numbers(self):
         result = await HowLongToBeat().async_search_from_id(10270)
         self.assertNotEqual(None, result, "Search Result is None")
         self.assertEqual("The Witcher 3: Wild Hunt", result.game_name)
-        self.assertAlmostEqual(50, TestNormalRequest.getSimpleNumber(result.main_story), delta=25)
+        self.assertAlmostEqual(50, getSimpleNumber(result.main_story), delta=25)
 
     @async_test
     async def test_game_with_auto_filter(self):
@@ -49,9 +49,9 @@ class TestAsyncRequestById(TestCase):
         result = await HowLongToBeat().async_search_from_id(2070)
         self.assertNotEqual(None, result, "Search Results are None")
         self.assertEqual("Crysis 3", result.game_name)
-        self.assertAlmostEqual(6, TestNormalRequest.getSimpleNumber(result.main_story), delta=20)
-        self.assertAlmostEqual(8, TestNormalRequest.getSimpleNumber(result.main_extra), delta=20)
-        self.assertAlmostEqual(13, TestNormalRequest.getSimpleNumber(result.completionist), delta=20)
+        self.assertAlmostEqual(6, getSimpleNumber(result.main_story), delta=20)
+        self.assertAlmostEqual(8, getSimpleNumber(result.main_extra), delta=20)
+        self.assertAlmostEqual(13, getSimpleNumber(result.completionist), delta=20)
 
     @async_test
     async def test_game_links(self):
