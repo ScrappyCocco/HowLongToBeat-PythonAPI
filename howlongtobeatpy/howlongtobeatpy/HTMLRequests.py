@@ -250,22 +250,26 @@ class HTMLRequests:
         """
         # Single (stable) user agent for the whole request
         request_user_agent = HTMLRequests.USER_AGENT
-        # Retrieve the updated URL
-        search_info_data = await HTMLRequests.async_send_website_request_getcode(request_user_agent)
-        # Retrieve the request auth token
-        auth_struct = None
-        if search_info_data is not None and search_info_data.search_url is not None:
-            auth_struct = await HTMLRequests.async_send_website_get_auth_token(search_info_data.search_url, request_user_agent)
-        else:
-            HTMLRequests.CUSTOM_LOGGER.debug("send_async_web_request get token trying bad request")
-            auth_struct = await HTMLRequests.async_send_website_get_auth_token(None, request_user_agent)
-        # Make the request
-        headers = HTMLRequests.get_search_request_headers(auth_struct, request_user_agent)
-        if search_info_data is not None and search_info_data.search_url is not None:
-            HTMLRequests.SEARCH_URL = HTMLRequests.BASE_URL + search_info_data.search_url
-        payload = HTMLRequests.get_search_request_data(game_name, search_modifiers, page, auth_struct)
         timeout = aiohttp.ClientTimeout(total=60)
-        async with aiohttp.ClientSession() as session:
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            # Retrieve the updated URL
+            search_info_data = await HTMLRequests.async_send_website_request_getcode(request_user_agent, session)
+            # Retrieve the request auth token
+            auth_struct = None
+            if search_info_data is not None and search_info_data.search_url is not None:
+                auth_struct = await HTMLRequests.async_send_website_get_auth_token(
+                    search_info_data.search_url, request_user_agent, session
+                )
+            else:
+                HTMLRequests.CUSTOM_LOGGER.debug("send_async_web_request get token trying bad request")
+                auth_struct = await HTMLRequests.async_send_website_get_auth_token(
+                    None, request_user_agent, session
+                )
+            # Make the request
+            headers = HTMLRequests.get_search_request_headers(auth_struct, request_user_agent)
+            if search_info_data is not None and search_info_data.search_url is not None:
+                HTMLRequests.SEARCH_URL = HTMLRequests.BASE_URL + search_info_data.search_url
+            payload = HTMLRequests.get_search_request_data(game_name, search_modifiers, page, auth_struct)
             async with session.post(HTMLRequests.SEARCH_URL, headers=headers, data=payload, timeout=timeout) as resp_with_key:
                 if resp_with_key is not None and resp_with_key.status == 200:
                     return await resp_with_key.text()
@@ -393,7 +397,7 @@ class HTMLRequests:
         return None
 
     @staticmethod
-    async def async_send_website_request_getcode(user_agent):
+    async def async_send_website_request_getcode(user_agent, session: aiohttp.ClientSession):
         """
         Function that send a request to howlongtobeat to scrape the correct search url
         @return: The search informations to use in the request
@@ -403,29 +407,28 @@ class HTMLRequests:
             return cached
         headers = HTMLRequests.get_title_request_headers(user_agent)
         timeout = aiohttp.ClientTimeout(total=60)
-        async with aiohttp.ClientSession() as session:
-            async with session.get(HTMLRequests.BASE_URL, headers=headers, timeout=timeout) as resp:
-                if resp.status != 200:
-                    return None
-                resp_text = await resp.text()
-            # Parse the HTML content using BeautifulSoup
-            soup = BeautifulSoup(resp_text, HTMLRequests.HTML_PARSER)
-            # Find all <script> tags with a src attribute containing the substring
-            scripts = soup.find_all('script', src=True)
-            matching_scripts = [
-                script['src'] for script in scripts
-                if '/_next/static/chunks/' in script['src']
-            ]
-            for script_url in matching_scripts:
-                script_url = urljoin(HTMLRequests.BASE_URL, script_url)
-                async with session.get(script_url, headers=headers, timeout=timeout) as script_resp:
-                    if script_resp.status != 200:
-                        continue
-                    script_resp_text = await script_resp.text()
-                    search_info = SearchInformations(script_resp_text)
-                    if search_info.search_url is not None:
-                        HTMLRequests._set_cached_search_info(search_info)
-                        return search_info
+        async with session.get(HTMLRequests.BASE_URL, headers=headers, timeout=timeout) as resp:
+            if resp.status != 200:
+                return None
+            resp_text = await resp.text()
+        # Parse the HTML content using BeautifulSoup
+        soup = BeautifulSoup(resp_text, HTMLRequests.HTML_PARSER)
+        # Find all <script> tags with a src attribute containing the substring
+        scripts = soup.find_all('script', src=True)
+        matching_scripts = [
+            script['src'] for script in scripts
+            if '/_next/static/chunks/' in script['src']
+        ]
+        for script_url in matching_scripts:
+            script_url = urljoin(HTMLRequests.BASE_URL, script_url)
+            async with session.get(script_url, headers=headers, timeout=timeout) as script_resp:
+                if script_resp.status != 200:
+                    continue
+                script_resp_text = await script_resp.text()
+                search_info = SearchInformations(script_resp_text)
+                if search_info.search_url is not None:
+                    HTMLRequests._set_cached_search_info(search_info)
+                    return search_info
         return None
 
     @staticmethod
@@ -463,7 +466,7 @@ class HTMLRequests:
         return None
 
     @staticmethod
-    async def async_send_website_get_auth_token(parsed_search_url, user_agent):
+    async def async_send_website_get_auth_token(parsed_search_url, user_agent, session: aiohttp.ClientSession):
         """
         Function that send a request to howlongtobeat to get the x-auth-token to get in the request
         @return: The auth token to use
@@ -478,11 +481,10 @@ class HTMLRequests:
         else:
             auth_token_url = HTMLRequests.BASE_URL + auth_struct.search_url + auth_struct.search_url_endpoint
         timeout = aiohttp.ClientTimeout(total=60)
-        async with aiohttp.ClientSession() as session:
-            async with session.get(auth_token_url, params=params, headers=headers, timeout=timeout) as resp:
-                if resp is not None and resp.status == 200:
-                    json_data = await resp.json()
-                    return auth_struct.extract_auth_token_from_json(json_data)
-                else:
-                    HTMLRequests.CUSTOM_LOGGER.debug("async_send_website_get_auth_token bad request %s", str(resp.status))
+        async with session.get(auth_token_url, params=params, headers=headers, timeout=timeout) as resp:
+            if resp is not None and resp.status == 200:
+                json_data = await resp.json()
+                return auth_struct.extract_auth_token_from_json(json_data)
+            else:
+                HTMLRequests.CUSTOM_LOGGER.debug("async_send_website_get_auth_token bad request %s", str(resp.status))
         return None
