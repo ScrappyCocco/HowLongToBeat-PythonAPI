@@ -5,11 +5,11 @@ import json
 import re
 import time
 from enum import Enum
+from urllib.parse import urljoin
 
 import aiohttp
 import requests
 from bs4 import BeautifulSoup
-from fake_useragent import UserAgent
 from .CustomLogger import console_logger, LogLevel
 
 # ---------------------------------------------------------------------
@@ -96,6 +96,40 @@ class HTMLRequests:
     SEARCH_URL = BASE_URL + "api/s/"
     HTML_PARSER = 'html.parser'
     CUSTOM_LOGGER = console_logger(name="howlongtobeatpy", level=LogLevel.DEBUG)
+    # use a stable user agent instead of a random one
+    USER_AGENT = "howlongtobeatpy (+https://github.com/ScrappyCocco/HowLongToBeat-PythonAPI)"
+    # extra headers added to EVERY request, to plug in whatever access
+    # mechanism (token, header...) HLTB provides for authorised clients
+    EXTRA_HEADERS = {}
+    # the search endpoint is cached, so a search does not re-download the home page + every JS chunk
+    SEARCH_INFO_TTL_SECONDS = 3600
+    CACHED_SEARCH_INFO = None
+    CACHED_SEARCH_INFO_TIME = 0.0
+    # shared session for sync requests (keeps cookies between calls)
+    CACHED_REQUEST_SESSION = None
+
+    @staticmethod
+    def _get_session():
+        if HTMLRequests.CACHED_REQUEST_SESSION is None:
+            HTMLRequests.CACHED_REQUEST_SESSION = requests.Session()
+        return HTMLRequests.CACHED_REQUEST_SESSION
+
+    @staticmethod
+    def _get_cached_search_info():
+        if HTMLRequests.CACHED_SEARCH_INFO is None:
+            return None
+        if time.time() - HTMLRequests.CACHED_SEARCH_INFO_TIME > HTMLRequests.SEARCH_INFO_TTL_SECONDS:
+            return None
+        return HTMLRequests.CACHED_SEARCH_INFO
+
+    @staticmethod
+    def _set_cached_search_info(search_info):
+        HTMLRequests.CACHED_SEARCH_INFO = search_info
+        HTMLRequests.CACHED_SEARCH_INFO_TIME = time.time()
+
+    @staticmethod
+    def _clear_cached_search_info():
+        HTMLRequests.CACHED_SEARCH_INFO = None
 
     @staticmethod
     def get_search_request_headers(auth_struct, user_agent):
@@ -116,6 +150,7 @@ class HTMLRequests:
             headers['x-hp-key'] = str(auth_struct.auth_key)
             headers['x-hp-val'] = str(auth_struct.auth_value)
 
+        headers.update(HTMLRequests.EXTRA_HEADERS)
         return headers
 
     @staticmethod
@@ -183,9 +218,8 @@ class HTMLRequests:
         @param page: The page to explore of the research, unknown if this is actually used
         @return: The HTML code of the research if the request returned 200(OK), None otherwise
         """
-        # Generate a single user agent to use for the whole request
-        ua = UserAgent()
-        request_user_agent = ua.random.strip()
+        # Single (stable) user agent for the whole request
+        request_user_agent = HTMLRequests.USER_AGENT
         # Retrieve the updated URL
         search_info_data = HTMLRequests.send_website_request_getcode(request_user_agent)
         # Retrieve the request auth token
@@ -200,11 +234,12 @@ class HTMLRequests:
         if search_info_data is not None and search_info_data.search_url is not None:
             HTMLRequests.SEARCH_URL = HTMLRequests.BASE_URL + search_info_data.search_url
         payload = HTMLRequests.get_search_request_data(game_name, search_modifiers, page, auth_struct)
-        resp = requests.post(HTMLRequests.SEARCH_URL, headers=headers, data=payload, timeout=60)
+        resp = HTMLRequests._get_session().post(HTMLRequests.SEARCH_URL, headers=headers, data=payload, timeout=60)
         if resp.status_code == 200:
             return resp.text
         else:
             HTMLRequests.CUSTOM_LOGGER.debug("send_web_request bad request %s", str(resp.status_code))
+            HTMLRequests._clear_cached_search_info()
         return None
 
     @staticmethod
@@ -217,9 +252,8 @@ class HTMLRequests:
         @param page: The page to explore of the research, unknown if this is actually used
         @return: The HTML code of the research if the request returned 200(OK), None otherwise
         """
-        # Generate a single user agent to use for the whole request
-        ua = UserAgent()
-        request_user_agent = ua.random.strip()
+        # Single (stable) user agent for the whole request
+        request_user_agent = HTMLRequests.USER_AGENT
         # Retrieve the updated URL
         search_info_data = await HTMLRequests.async_send_website_request_getcode(request_user_agent)
         # Retrieve the request auth token
@@ -241,6 +275,7 @@ class HTMLRequests:
                     return await resp_with_key.text()
                 else:
                     HTMLRequests.CUSTOM_LOGGER.debug("send_async_web_request bad request %s", str(resp_with_key.status))
+                    HTMLRequests._clear_cached_search_info()
                     return None
 
     @staticmethod
@@ -286,6 +321,7 @@ class HTMLRequests:
             'User-Agent': user_agent,
             'referer': HTMLRequests.REFERER_HEADER
         }
+        headers.update(HTMLRequests.EXTRA_HEADERS)
         return headers
 
     @staticmethod
@@ -296,15 +332,14 @@ class HTMLRequests:
         @return: The game title from the given id
         """
 
-        # This is a request to get the game title so we can generate a UserAgent
-        ua = UserAgent()
-        request_user_agent = ua.random.strip()
+        # This is a request to get the game title (stable user agent, see USER_AGENT)
+        request_user_agent = HTMLRequests.USER_AGENT
 
         params = HTMLRequests.get_title_request_parameters(game_id)
         headers = HTMLRequests.get_title_request_headers(request_user_agent)
 
         # Request and extract title
-        contents = requests.get(HTMLRequests.GAME_URL, params=params, headers=headers, timeout=60)
+        contents = HTMLRequests._get_session().get(HTMLRequests.GAME_URL, params=params, headers=headers, timeout=60)
         return HTMLRequests.__cut_game_title(contents.text)
 
     @staticmethod
@@ -315,9 +350,8 @@ class HTMLRequests:
         @return: The game title from the given id
         """
 
-        # This is a request to get the game title so we can generate a UserAgent
-        ua = UserAgent()
-        request_user_agent = ua.random.strip()
+        # This is a request to get the game title (stable user agent, see USER_AGENT)
+        request_user_agent = HTMLRequests.USER_AGENT
 
         params = HTMLRequests.get_title_request_parameters(game_id)
         headers = HTMLRequests.get_title_request_headers(request_user_agent)
@@ -325,7 +359,7 @@ class HTMLRequests:
         # Request and extract title
         timeout = aiohttp.ClientTimeout(total=60)
         async with aiohttp.ClientSession() as session:
-            async with session.post(HTMLRequests.GAME_URL, params=params, headers=headers, timeout=timeout) as resp:
+            async with session.get(HTMLRequests.GAME_URL, params=params, headers=headers, timeout=timeout) as resp:
                 if resp is not None and resp.status == 200:
                     text = await resp.text()
                     return HTMLRequests.__cut_game_title(text)
@@ -337,9 +371,12 @@ class HTMLRequests:
         Function that send a request to howlongtobeat to scrape the correct search url
         @return: The search informations to use in the request
         """
-        # Make the post request and return the result if is valid
+        cached = HTMLRequests._get_cached_search_info()
+        if cached is not None:
+            return cached
         headers = HTMLRequests.get_title_request_headers(user_agent)
-        resp = requests.get(HTMLRequests.BASE_URL, headers=headers, timeout=60)
+        session = HTMLRequests._get_session()
+        resp = session.get(HTMLRequests.BASE_URL, headers=headers, timeout=60)
         if resp.status_code == 200 and resp.text is not None:
             # Parse the HTML content using BeautifulSoup
             soup = BeautifulSoup(resp.text, HTMLRequests.HTML_PARSER)
@@ -350,11 +387,12 @@ class HTMLRequests:
                 if '/_next/static/chunks/' in script['src']
             ]
             for script_url in matching_scripts:
-                script_url = HTMLRequests.BASE_URL + script_url
-                script_resp = requests.get(script_url, headers=headers, timeout=60)
+                script_url = urljoin(HTMLRequests.BASE_URL, script_url)
+                script_resp = session.get(script_url, headers=headers, timeout=60)
                 if script_resp.status_code == 200 and script_resp.text is not None:
                     search_info = SearchInformations(script_resp.text)
                     if search_info.search_url is not None:
+                        HTMLRequests._set_cached_search_info(search_info)
                         return search_info
         return None
 
@@ -364,36 +402,36 @@ class HTMLRequests:
         Function that send a request to howlongtobeat to scrape the correct search url
         @return: The search informations to use in the request
         """
-        # Make the post request and return the result if is valid
+        cached = HTMLRequests._get_cached_search_info()
+        if cached is not None:
+            return cached
         headers = HTMLRequests.get_title_request_headers(user_agent)
         timeout = aiohttp.ClientTimeout(total=60)
         async with aiohttp.ClientSession() as session:
             async with session.get(HTMLRequests.BASE_URL, headers=headers, timeout=timeout) as resp:
-                if resp is not None and resp.status == 200:
-                    resp_text = await resp.text()
-                    # Parse the HTML content using BeautifulSoup
-                    soup = BeautifulSoup(resp_text, HTMLRequests.HTML_PARSER)
-                    # Find all <script> tags with a src attribute containing the substring
-                    scripts = soup.find_all('script', src=True)
-                    matching_scripts = [
-                        script['src'] for script in scripts
-                        if '/_next/static/chunks/' in script['src']
-                    ]
-                    for script_url in matching_scripts:
-                        script_url = HTMLRequests.BASE_URL + script_url
-                        async with aiohttp.ClientSession() as session:
-                            async with session.get(script_url, headers=headers, timeout=timeout) as script_resp:
-                                if script_resp is not None and resp.status == 200:
-                                    script_resp_text = await script_resp.text()
-                                    search_info = SearchInformations(script_resp_text)
-                                    if search_info.search_url is not None:
-                                        # The api key is necessary
-                                        return search_info
-                                else:
-                                    return None
-                else:
+                if resp.status != 200:
                     return None
-                
+                resp_text = await resp.text()
+            # Parse the HTML content using BeautifulSoup
+            soup = BeautifulSoup(resp_text, HTMLRequests.HTML_PARSER)
+            # Find all <script> tags with a src attribute containing the substring
+            scripts = soup.find_all('script', src=True)
+            matching_scripts = [
+                script['src'] for script in scripts
+                if '/_next/static/chunks/' in script['src']
+            ]
+            for script_url in matching_scripts:
+                script_url = urljoin(HTMLRequests.BASE_URL, script_url)
+                async with session.get(script_url, headers=headers, timeout=timeout) as script_resp:
+                    if script_resp.status != 200:
+                        continue
+                    script_resp_text = await script_resp.text()
+                    search_info = SearchInformations(script_resp_text)
+                    if search_info.search_url is not None:
+                        HTMLRequests._set_cached_search_info(search_info)
+                        return search_info
+        return None
+
     @staticmethod
     def get_auth_token_request_params():
         """
@@ -421,7 +459,7 @@ class HTMLRequests:
             auth_token_url = HTMLRequests.BASE_URL + parsed_search_url + auth_struct.search_url_endpoint
         else:
             auth_token_url = HTMLRequests.BASE_URL + auth_struct.search_url + auth_struct.search_url_endpoint
-        resp = requests.get(auth_token_url, params=params, headers=headers, timeout=60)
+        resp = HTMLRequests._get_session().get(auth_token_url, params=params, headers=headers, timeout=60)
         if resp.status_code == 200 and resp.text is not None:
             return auth_struct.extract_auth_token_from_response(resp)
         else:
