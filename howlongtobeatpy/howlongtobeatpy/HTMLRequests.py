@@ -96,11 +96,8 @@ class HTMLRequests:
     SEARCH_URL = BASE_URL + "api/s/"
     HTML_PARSER = 'html.parser'
     CUSTOM_LOGGER = console_logger(name="howlongtobeatpy", level=LogLevel.DEBUG)
-    # use a stable user agent instead of a random one
+    # use a stable user agent instead of a random one - admit it's us
     USER_AGENT = "howlongtobeatpy (+https://github.com/ScrappyCocco/HowLongToBeat-PythonAPI)"
-    # extra headers added to EVERY request, to plug in whatever access
-    # mechanism (token, header...) HLTB provides for authorised clients
-    EXTRA_HEADERS = {}
     # the search endpoint is cached, so a search does not re-download the home page + every JS chunk
     SEARCH_INFO_TTL_SECONDS = 3600
     CACHED_SEARCH_INFO = None
@@ -150,7 +147,6 @@ class HTMLRequests:
             headers['x-hp-key'] = str(auth_struct.auth_key)
             headers['x-hp-val'] = str(auth_struct.auth_value)
 
-        headers.update(HTMLRequests.EXTRA_HEADERS)
         return headers
 
     @staticmethod
@@ -321,7 +317,7 @@ class HTMLRequests:
             'User-Agent': user_agent,
             'referer': HTMLRequests.REFERER_HEADER
         }
-        headers.update(HTMLRequests.EXTRA_HEADERS)
+
         return headers
 
     @staticmethod
