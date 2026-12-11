@@ -15,7 +15,7 @@ with open(os.path.join(here, "howlongtobeatpy", "_version.py"), "r", encoding="u
 
 setup(name='howlongtobeatpy',
       version=version,
-      packages=find_packages(exclude=['tests']),
+      packages=find_packages(include=['howlongtobeatpy', 'howlongtobeatpy.*'], exclude=['tests', 'tests.*']),
       description='A Python API for How Long to Beat',
       long_description=long_description,
       long_description_content_type="text/markdown",
