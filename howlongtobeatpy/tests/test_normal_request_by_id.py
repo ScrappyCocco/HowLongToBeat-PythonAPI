@@ -1,4 +1,5 @@
 from unittest import TestCase
+import pytest
 from howlongtobeatpy import HowLongToBeat
 from .conftest import getSimpleNumber
 
@@ -58,10 +59,12 @@ class TestNormalRequestById(TestCase):
         result = HowLongToBeat().search_from_id(123)
         self.assertEqual(None, result)
 
+    @pytest.mark.unit
     def test_empty_game_name(self):
         result = HowLongToBeat().search_from_id(0)
         self.assertEqual(None, result)
 
+    @pytest.mark.unit
     def test_null_game_name(self):
         result = HowLongToBeat().search_from_id(None)
         self.assertEqual(None, result)

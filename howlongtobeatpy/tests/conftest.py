@@ -2,15 +2,24 @@ import random
 import time
 import pytest
 
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers",
+        "unit: offline unit tests that mock network calls and skip rate-limit delays",
+    )
+
+
 @pytest.fixture(autouse=True)
-def delay_between_tests():
+def delay_between_tests(request):
     """
-    This is a pytest logic to make the tests wait some seconds between one test and the next one
+    This is a pytest logic to make live tests wait some seconds between one test and the next one
     Otherwise making them run too fast will return HTTP 429 Too Many Requests
-    Tests will take more, but there is no rush for them
+    Offline unit tests marked with @pytest.mark.unit skip this delay
     """
     yield
-    time.sleep(random.uniform(3, 6))
+    if request.node.get_closest_marker("unit") is None:
+        time.sleep(random.uniform(3, 6))
 
 
 def getMaxSimilarityElement(list_of_results):
