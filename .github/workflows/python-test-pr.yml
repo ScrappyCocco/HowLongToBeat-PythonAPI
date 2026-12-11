@@ -26,4 +26,4 @@ jobs:
         pip install -U pytest pytest-cov
         pip install .
     - name: Test
-      run: pytest --cov=howlongtobeatpy --cov-report=xml
+      run: pytest --cov=howlongtobeatpy --cov-report=xml --cov-branch
