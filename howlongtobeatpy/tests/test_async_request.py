@@ -1,6 +1,7 @@
 from unittest import IsolatedAsyncioTestCase
+import pytest
 from howlongtobeatpy import HowLongToBeat
-from howlongtobeatpy.HTMLRequests import SearchModifiers
+from howlongtobeatpy.HTMLRequests import HTMLRequests, SearchModifiers
 
 from .conftest import getMaxSimilarityElement, getSimpleNumber
 
@@ -107,6 +108,19 @@ class TestAsyncRequest(IsolatedAsyncioTestCase):
         self.assertNotEqual(None, results, "Search Results are None")
         self.assertEqual(3, len(results))
 
+    async def test_async_search_without_cache(self):
+        try:
+            hltb = HowLongToBeat(input_search_info_ttl=0)
+            self.assertEqual(0, HTMLRequests.SEARCH_INFO_TTL_SECONDS)
+            self.assertIsNone(HTMLRequests._get_cached_search_info())
+            results = await hltb.async_search("Celeste")
+            self.assertNotEqual(None, results, "Search Results are None")
+            best_result = getMaxSimilarityElement(results)
+            self.assertNotEqual(None, best_result, "Best Search Result is None")
+            self.assertEqual("Celeste", best_result.game_name)
+        finally:
+            HowLongToBeat(input_search_info_ttl=3600)
+
     async def test_game_case_sensitive(self):
         results_standard = await HowLongToBeat(0).async_search("RED HOT VENGEANCE")
         results_not_case_sens = await HowLongToBeat(0).async_search("RED HOT VENGEANCE",
@@ -140,10 +154,12 @@ class TestAsyncRequest(IsolatedAsyncioTestCase):
         results = await HowLongToBeat().async_search("asfjklagls")
         self.assertEqual(0, len(results))
 
+    @pytest.mark.unit
     async def test_empty_game_name(self):
         results = await HowLongToBeat().async_search("")
         self.assertEqual(None, results)
 
+    @pytest.mark.unit
     async def test_null_game_name(self):
         results = await HowLongToBeat().async_search(None)
         self.assertEqual(None, results)

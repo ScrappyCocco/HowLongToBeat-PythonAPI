@@ -1,6 +1,6 @@
-# This workflows will test the released version of the API
+# This workflow will test the released version of the API
 
-name: Python Test Scheduled
+name: Python Test Released Version
 
 on:
   release:
@@ -19,8 +19,20 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+    - name: Get latest release tag
+      id: latest_release
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        TAG=$(gh release view --repo "${{ github.repository }}" --json tagName --jq .tagName || true)
+        if [ -z "$TAG" ]; then
+          TAG=$(git ls-remote --tags --refs --sort="-v:refname" "https://github.com/${{ github.repository }}.git" | head -n 1 | sed 's/.*refs\/tags\///')
+        fi
+        echo "Resolved latest release tag: $TAG"
+        echo "tag=$TAG" >> "$GITHUB_OUTPUT"
     - uses: actions/checkout@v7
       with:
+        ref: ${{ steps.latest_release.outputs.tag }}
         # Disabling shallow clone is recommended for improving relevancy of reporting
         fetch-depth: 0
     - name: Set up Python
@@ -33,7 +45,21 @@ jobs:
         pip install -U pytest pytest-cov
         pip install howlongtobeatpy
     - name: Test
-      run: pytest --cov=howlongtobeatpy --cov-report=xml
+      run: |
+        cat << 'EOF' > .coveragerc.release
+        [run]
+        branch = true
+        source_pkgs = howlongtobeatpy
+
+        [paths]
+        source =
+            howlongtobeatpy/howlongtobeatpy
+            */site-packages/howlongtobeatpy
+        EOF
+        python -m coverage run -p --rcfile=.coveragerc.release -m pytest --import-mode=append howlongtobeatpy/tests
+        python -m coverage combine --rcfile=.coveragerc.release
+        python -m coverage xml --rcfile=.coveragerc.release
+        rm -f .coveragerc.release
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v7
       with:
@@ -46,4 +72,3 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
-    

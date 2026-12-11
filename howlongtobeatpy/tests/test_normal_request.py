@@ -1,6 +1,7 @@
 from unittest import TestCase
+import pytest
 from howlongtobeatpy import HowLongToBeat
-from howlongtobeatpy.HTMLRequests import SearchModifiers
+from howlongtobeatpy.HTMLRequests import HTMLRequests, SearchModifiers
 
 from .conftest import getMaxSimilarityElement, getSimpleNumber
 
@@ -115,6 +116,27 @@ class TestNormalRequest(TestCase):
         self.assertNotEqual(None, results, "Search Results are None")
         self.assertEqual(3, len(results))
 
+    def test_game_isolate_mods_search(self):
+        results = HowLongToBeat(0).search("Half-Life", SearchModifiers.ISOLATE_MODS)
+        self.assertNotEqual(None, results, "Search Results are None")
+
+    def test_game_isolate_hacks_search(self):
+        results = HowLongToBeat(0).search("Super Mario World", SearchModifiers.ISOLATE_HACKS)
+        self.assertNotEqual(None, results, "Search Results are None")
+
+    def test_search_without_cache(self):
+        try:
+            hltb = HowLongToBeat(input_search_info_ttl=0)
+            self.assertEqual(0, HTMLRequests.SEARCH_INFO_TTL_SECONDS)
+            self.assertIsNone(HTMLRequests._get_cached_search_info())
+            results = hltb.search("Celeste")
+            self.assertNotEqual(None, results, "Search Results are None")
+            best_result = getMaxSimilarityElement(results)
+            self.assertNotEqual(None, best_result, "Best Search Result is None")
+            self.assertEqual("Celeste", best_result.game_name)
+        finally:
+            HowLongToBeat(input_search_info_ttl=3600)
+
     def test_game_case_sensitive(self):
         results_standard = HowLongToBeat(0).search("RED HOT VENGEANCE")
         results_not_case_sens = HowLongToBeat(0).search("RED HOT VENGEANCE",
@@ -152,10 +174,12 @@ class TestNormalRequest(TestCase):
         results = HowLongToBeat(0).search("asfjklagls")
         self.assertEqual(0, len(results))
 
+    @pytest.mark.unit
     def test_empty_game_name(self):
         results = HowLongToBeat().search("")
         self.assertEqual(None, results)
 
+    @pytest.mark.unit
     def test_null_game_name(self):
         results = HowLongToBeat().search(None)
         self.assertEqual(None, results)
